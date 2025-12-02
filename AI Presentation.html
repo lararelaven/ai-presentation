@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="sv">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI i Klassrummet - Slutgiltig Version</title>
+
+    <!-- Tailwind CSS (via CDN för enkelhet) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Google Fonts (Inter & JetBrains Mono) -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet">
+
+    <!-- Custom Styles & Animations -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            background-color: #0f172a;
+            /* Slate 900 */
+            color: #f1f5f9;
+            /* Slate 100 */
+        }
+
+        /* Font overrides */
+        h1,
+        h2,
+        h3 {
+            letter-spacing: -0.025em;
+        }
+
+        pre,
+        code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fadeIn {
+            animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .animate-slideInRight {
+            animation: slideInRight 0.5s ease-out forwards;
+        }
+
+        /* Gantt Chart Animations */
+        @keyframes growWidth {
+            from {
+                width: 0;
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        .gantt-bar {
+            animation: growWidth 1s ease-out forwards;
+            transform-origin: left;
+        }
+
+        /* Selection color */
+        ::selection {
+            background-color: #eab308;
+            /* yellow-500 */
+            color: #0f172a;
+        }
+
+        /* Scrollbar for code blocks */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+</head>
+
+<body class="h-screen w-screen flex flex-col">
+
+    <!-- Progress Bar -->
+    <div class="w-full h-1 bg-slate-800 fixed top-0 left-0 z-50">
+        <div id="progress-bar" class="h-full bg-yellow-400 transition-all duration-500 ease-out" style="width: 0%">
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main id="slide-container"
+        class="flex-1 p-8 md:p-16 lg:p-24 relative flex flex-col justify-center max-w-[1600px] mx-auto w-full">
+        <!-- Innehåll injiceras här via JavaScript -->
+    </main>
+
+    <!-- Footer -->
+    <footer
+        class="h-16 border-t border-slate-800 flex items-center justify-between px-8 bg-slate-900/80 backdrop-blur-sm z-40 fixed bottom-0 w-full">
+        <div id="slide-counter" class="text-slate-500 font-mono text-sm">
+            <!-- Counter updated via JS -->
+        </div>
+
+        <div class="flex space-x-4">
+            <button id="btn-prev"
+                class="p-2 rounded-full hover:bg-slate-800 text-slate-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
+                <i data-lucide="chevron-left" class="w-6 h-6"></i>
+            </button>
+            <button id="btn-next"
+                class="p-2 rounded-full hover:bg-slate-800 text-slate-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
+                <i data-lucide="chevron-right" class="w-6 h-6"></i>
+            </button>
+        </div>
+
+        <div class="text-slate-500 text-sm hidden md:flex items-center gap-2">
+            <i data-lucide="monitor-smartphone" class="w-4 h-4"></i> Gymnasiet • AI & Lärande
+        </div>
+    </footer>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- DATA ---
+
+        // Placeholder-logik: Användare kan byta dessa mot riktiga URL:er
+        const IMAGES = {
+            generativeAI: "plats_för_bild_generativ_ai.png",
+            aiToday: "image_c014dd.png",
+            cognitiveDebt: "plats_för_bild_hjärnstudie.jpg",
+            cheatingNews: "image_c0149a.jpg",
+            researchTeaching: "image_c010e1.png",
+            promptExamples: "image_c00e2f.jpg"
+        };
+
+        const RESEARCH_TOOLS = [
+            {
+                category: "Självtestning & Tidsfördelad repetition",
+                title: "Skapa en Spaced Repetition-plan",
+                code: `Agera som en expertpedagog i [ÄMNE]. 
+
+Jag vill att mina elever ska befästa kunskaperna om [OMRÅDE] över tid.
+Skapa en studieplan för de kommande 4 veckorna som inkluderar:
+
+1. 3 st "Exit tickets" för direkt återkoppling.
+2. En plan för "spaced repetition" där begreppen återkommer med ökande intervall.
+3. 10 flashcard-frågor som fokuserar på de vanligaste missuppfattningarna.`
+            },
+            {
+                category: "Självständigt ansträngande aktivt lärande",
+                title: "Från passiv till aktiv",
+                code: `Jag har en faktatext om [HÄNDELSE/FENOMEN]. Hjälp mig att göra undervisningen mer aktiv.
+
+Omvandla texten till ett "Case" eller rollspel där eleverna måste använda informationen för att lösa ett problem, snarare än att bara memorera den.
+
+Ge mig:
+1. Scenariot/Problemet de ska lösa.
+2. Vilka roller eleverna ska anta.
+3. En checklista för vad lösningen måste innehålla.`
+            },
+            {
+                category: "Metakognitivt fokus",
+                title: "Reflektionsgeneratorn",
+                code: `Hjälp mig att utveckla elevernas metakognitiva förmåga (att tänka om sitt tänkande).
+
+Baserat på den bifogade uppgiften, generera 5 reflektionsfrågor som eleven ska svara på EFTER arbetet är klart. Frågorna ska hjälpa dem identifiera:
+- Vilka strategier de använde.
+- Var de körde fast och hur de kom vidare.
+- Vad de skulle gjort annorlunda nästa gång.`
+            },
+            {
+                category: "Tydlig, välplanerad & avgränsad undervisning",
+                title: "Struktur & Förenkling",
+                code: `Granska min bifogade lektionsplanering. Jag vill att den ska vara tydligare och mer avgränsad.
+
+1. Identifiera moment som är otydliga eller för komplexa.
+2. Bryt ner det centrala målet i 3 konkreta delmål.
+3. Föreslå hur instruktionen kan skrivas om för att bli mer "step-by-step" för elever med NPF.`
+            },
+            {
+                category: "Snabb feedback",
+                title: "Feedback-assistenten",
+                code: `Agera som gymnasielärare. Här är en elevtext samt bedömningskriterierna för E, C och A.
+
+Ge mig ett utkast till formativ feedback som:
+1. Lyfter 2 konkreta styrkor i texten.
+2. Ger 1 konkret utvecklingsområde (hur eleven tar sig till nästa nivå).
+3. Är formulerad i en uppmuntrande men saklig ton.
+
+OBS: Sätt inte betyg, fokusera på utveckling framåt.`
+            },
+            {
+                category: "Differentiering",
+                title: "Nivåanpassning av text",
+                code: `Här är en text om [ÄMNE] som är för svår för vissa av mina elever.
+
+Generera tre versioner av texten men behåll kärninnehållet i alla:
+1. En lättläst version (fokus på enkla meningar, vardagliga ord).
+2. En version med ordlistor/begreppsförklaringar i marginalen.
+3. En utmanande version som kopplar innehållet till mer komplexa teorier.`
+            }
+        ];
+
+        const slides = [
+            {
+                id: 'intro',
+                layout: 'title',
+                title: "AI i Klassrummet",
+                subtitle: "Från hype till pedagogiskt verktyg",
+                presenter: "Senior Pedagogisk Utvecklare",
+                icon: 'brain-circuit'
+            },
+            {
+                id: 'context',
+                layout: 'bullet-image',
+                title: "Varför pratar vi om detta nu?",
+                bullets: [
+                    "Arbetsmarknaden förändras: 92 miljoner jobb försvinner, 170 miljoner skapas (WEF).",
+                    "AI-kompetens är nu en av de mest efterfrågade förmågorna.",
+                    "Det handlar inte om att tekniken 'tar över', utan om hur vi rustar eleverna."
+                ],
+                imageKey: 'generativeAI',
+                imageCaption: "Generativ AI: Mönsterigenkänning, inte mänskligt tänkande."
+            },
+            {
+                id: 'ai-today',
+                layout: 'bullet-image',
+                title: "Vad är AI idag?",
+                bullets: [
+                    "Resonerande modeller (LRM): AI som 'tänker efter' och resonerar i flera steg.",
+                    "Agenter: Verktyg som kan kommunicera med varandra och utföra handlingar.",
+                    "Vibecoding: Att koda genom känsla och naturligt språk snarare än syntax.",
+                    "LLM ⮕ LRM ⮕ LAM: Från språk, till resonemang, till handling (Large Action Model)."
+                ],
+                imageKey: 'aiToday',
+                imageCaption: "Evolutionen: Från textgenerering till handlingskraftiga modeller."
+            },
+            {
+                id: 'tech-basics',
+                layout: 'centered',
+                title: "Vad är det vi har i händerna?",
+                contentHTML: `
+                    <div class="space-y-8 w-full max-w-5xl">
+                        <p class="text-2xl text-slate-300 text-center font-light">Det är viktigt att avdramatisera tekniken. Det är inte magi, det är matematik.</p>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
+                        <div class="p-8 bg-slate-800/50 rounded-xl border border-slate-700 hover:border-yellow-500/50 transition-colors">
+                            <h3 class="text-xl font-bold text-yellow-400 mb-3 uppercase tracking-wide">Prompt</h3>
+                            <p class="text-slate-300 leading-relaxed">Instruktionen vi ger. Kvaliteten på frågan avgör kvaliteten på svaret.</p>
+                        </div>
+                        <div class="p-8 bg-slate-800/50 rounded-xl border border-slate-700 hover:border-blue-500/50 transition-colors">
+                            <h3 class="text-xl font-bold text-blue-400 mb-3 uppercase tracking-wide">Modell</h3>
+                            <p class="text-slate-300 leading-relaxed">Miljarder parametrar. Kopierar mönster i träningsdata. Tänker inte självständigt.</p>
+                        </div>
+                        <div class="p-8 bg-slate-800/50 rounded-xl border border-slate-700 hover:border-green-500/50 transition-colors">
+                            <h3 class="text-xl font-bold text-green-400 mb-3 uppercase tracking-wide">Svar</h3>
+                            <p class="text-slate-300 leading-relaxed">En sannolikhetsberäkning av nästa ord. Kan hallucinera och vara partisk.</p>
+                        </div>
+                        </div>
+                    </div>`
+            },
+            {
+                id: 'cognitive-debt',
+                layout: 'bullet-image',
+                title: "Utmaningen: Kognitiv skuld",
+                bullets: [
+                    "Forskning visar att hjärnans uppkoppling minskar när vi outsourcar tänkandet.",
+                    "Elever som använder AI passivt bygger 'kognitiv skuld' – de missar djuplärandet.",
+                    "AI-detektorer fungerar (typ) inte. Vi kan inte förlita oss på tekniska spärrar."
+                ],
+                imageKey: 'cognitiveDebt',
+                imageCaption: "Hjärnaktivitet: Enbart hjärna vs. AI-stöd."
+            },
+            {
+                id: 'cheating-news',
+                layout: 'split',
+                title: "Rapport från skolbänken",
+                left: {
+                    title: "Läget just nu",
+                    content: [
+                        "Hälften av eleverna använder AI för att fuska (DN/Rapport).",
+                        "82 avstängda studenter 2023.",
+                        "Detektorer är osäkra – vi måste ändra examinationsformerna."
+                    ],
+                    color: "text-red-400",
+                    icon: 'newspaper'
+                },
+                right: {
+                    title: "Elevernas knep",
+                    content: [
+                        "Tydliga stil-instruktioner: 'Skriv så du låter som en människa/mig'.",
+                        "Iterera: 'Använd aldrig första versionen, då åker du fast'.",
+                        "Manuell tvätt: Ta bort talstreck och AI-markörer själv."
+                    ],
+                    color: "text-yellow-400",
+                    icon: 'alert-triangle'
+                },
+                note: "Katt-och-råtta-leken är omöjlig att vinna tekniskt.",
+                imageKey: 'cheatingNews'
+            },
+            {
+                id: 'personas',
+                layout: 'split',
+                title: "Två elevtyper: Doris & Sune",
+                left: {
+                    title: "\"Doris\" - Den aktiva",
+                    content: [
+                        "Använder AI som förklaringspartner.",
+                        "Ber om 'steg-för-steg' för att förstå logiken.",
+                        "Använder svaren som stöd för eget skrivande, inte som slutprodukt.",
+                        "Resultat: Kritiskt tänkande & högre kvalitet."
+                    ],
+                    color: "text-green-400",
+                    icon: 'graduation-cap'
+                },
+                right: {
+                    title: "\"Sune\" - Den passiva",
+                    content: [
+                        "Kopierar in uppgiften rakt av.",
+                        "Ber AI sammanfatta för att slippa läsa.",
+                        "Reflekterar inte över svaret.",
+                        "Resultat: Ytlig kunskap & hög risk för fusk."
+                    ],
+                    color: "text-red-400",
+                    icon: 'help-circle'
+                },
+                note: "Vårt mål: Få fler att bli Doris."
+            },
+            {
+                id: 'strategy-students',
+                layout: 'list-highlight',
+                title: "Strategi: Från fusk till verktyg",
+                steps: [
+                    { num: 1, text: "Förklara teknologin. Avslöja 'magin' – det är bara matte." },
+                    { num: 2, text: "Visa på brister. Ge exempel på hallucinationer och bias (t.ex. vid bedömning)." },
+                    { num: 3, text: "Låt eleverna leta fel. 'Rätta' en AI-genererad text." },
+                    { num: 4, text: "Resonera om etik. När är det fusk? När är det smart?" }
+                ]
+            },
+            // KARUSELLEN (Forskning + Promptar)
+            {
+                id: 'research-carousel',
+                layout: 'research-carousel',
+                title: "Forskning möter Praktik",
+                subtitle: "Bläddra bland promptar kopplade till beprövad vetenskap"
+            },
+            // KURSPLANERING (Inspirerad av Gantt-bilderna)
+            {
+                id: 'course-planning',
+                layout: 'gantt-visual',
+                title: "Kursdesign & Struktur",
+                description: "Använd AI som projektledare. Generera grovplaneringar, visualisera tidsåtgång och identifiera krockar.",
+                promptTitle: "Prompt för grovplanering",
+                promptCode: `Agera erfaren lärare. Skapa en grovplanering för kursen [ÄMNE] (100p) över 20 veckor.
+
+Visualisera upplägget i en tabell med kolumnerna: Vecka, Centralt Innehåll, Aktivitet, Examination.
+
+Markera tydligt var 'flaskhalsar' brukar uppstå för eleverna och föreslå buffert-tid.`
+            },
+            // DIFFERENTIERING
+            {
+                id: 'differentiation',
+                layout: 'split-text-demo',
+                title: "Differentiering i praktiken",
+                description: "En text – tre nivåer. Använd AI för att snabbt skapa anpassat material för hela klassrummet.",
+                left: {
+                    label: "Originaltext (Komplex)",
+                    text: "Fotosyntesen är den process där levande organismer tar hand om energi från solljus och lagrar den i kemiska bindningar. Klorofyll i kloroplasterna absorberar fotoner och exciterar elektroner..."
+                },
+                right: {
+                    label: "AI-anpassad (Lättläst)",
+                    text: "Växter äter solljus. Det kallas fotosyntes. Inuti växtens blad finns ett grönt ämne som heter klorofyll. Det fungerar som en solfångare som gör om ljuset till mat (socker) åt växten."
+                }
+            },
+            {
+                id: 'meta-prompting',
+                layout: 'centered',
+                title: "Arbeta smartare: Tvåstegsprompta",
+                contentHTML: `
+                    <div class="max-w-4xl mx-auto text-center space-y-8">
+                        <p class="text-2xl text-slate-300 font-light">
+                        Ibland är det svårt att formulera exakt vad man vill ha. Låt AI:n göra jobbet åt dig.
+                        </p>
+                        <div class="bg-slate-950 p-10 rounded-2xl border-2 border-dashed border-yellow-500/50 shadow-2xl relative overflow-hidden group">
+                            <div class="absolute inset-0 bg-yellow-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                            <i data-lucide="sparkles" class="absolute -top-6 -right-6 text-yellow-400 w-16 h-16 animate-pulse opacity-50"></i>
+                            
+                            <h3 class="text-sm font-bold text-yellow-400 mb-6 uppercase tracking-[0.2em]">Det ultimata hacket</h3>
+                            
+                            <div class="font-mono text-3xl md:text-4xl text-white mb-8 leading-tight">
+                                "<span class="text-yellow-400">Skapa en lämplig prompt</span> för följande ändamål: [...]"
+                            </div>
+                            
+                            <p class="text-slate-400 italic text-lg">
+                                Du ber alltså AI:n att skriva instruktionen som du sedan ska ge till AI:n.
+                            </p>
+                        </div>
+                    </div>`
+            },
+            {
+                id: 'assessment',
+                layout: 'centered',
+                title: "Bedömning i en AI-värld",
+                contentHTML: `
+                    <div class="space-y-12 mt-4 max-w-5xl mx-auto">
+                        <div class="flex items-start gap-6 bg-slate-800/30 p-6 rounded-xl border border-red-500/20">
+                        <div class="p-3 bg-red-500/10 rounded-lg">
+                            <i data-lucide="shield-alert" class="w-10 h-10 text-red-400"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-2xl font-bold text-slate-100 mb-2">Problemet med inlämningar</h3>
+                            <p class="text-slate-400 text-lg leading-relaxed">Hemuppgifter som slutprodukt har tappat sitt bevisvärde. Vi vet inte vem som skrivit texten. Inlämningar mäter idag ofta bara "förmågan att använda AI".</p>
+                        </div>
+                        </div>
+                        
+                        <div class="flex items-start gap-6 bg-slate-800/30 p-6 rounded-xl border border-green-500/20">
+                        <div class="p-3 bg-green-500/10 rounded-lg">
+                             <i data-lucide="check-circle" class="w-10 h-10 text-green-400"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-2xl font-bold text-slate-100 mb-4">Lösningen: Process & Kontroll</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div class="bg-slate-900/50 p-4 rounded border border-slate-700">
+                                    <strong class="text-green-400 block mb-2">Processbedömning</strong>
+                                    <span class="text-slate-400 text-sm">Följ arbetet i klassrummet. Google Docs historik är din vän.</span>
+                                </div>
+                                <div class="bg-slate-900/50 p-4 rounded border border-slate-700">
+                                    <strong class="text-green-400 block mb-2">Muntlig uppföljning</strong>
+                                    <span class="text-slate-400 text-sm">Eleven måste kunna försvara sin text: "Varför valde du det argumentet?"</span>
+                                </div>
+                                <div class="bg-slate-900/50 p-4 rounded border border-slate-700">
+                                    <strong class="text-green-400 block mb-2">Kontrollerad miljö</strong>
+                                    <span class="text-slate-400 text-sm">Exam.net eller Trelson för den slutgiltiga prestationen.</span>
+                                </div>
+                            </div>
+                        </div>
+                        </div>
+                    </div>`
+            },
+            {
+                id: 'final-advice',
+                layout: 'list-highlight',
+                title: "Avslutande råd",
+                steps: [
+                    { num: "!", text: "Experimentera själv. Du kan inte undervisa om det du inte förstår." },
+                    { num: "!", text: "Prata med eleverna om oron. Var transparent." },
+                    { num: "!", text: "Var tydlig med Riktlinjer. Vad gäller på just DIN lektion?" },
+                    { num: "!", text: "Lev i nuet. Fokusera på vad som fungerar idag." }
+                ]
+            }
+        ];
+
+        // --- STATE & DOM ---
+        let currentSlideIndex = 0;
+        let activeResearchIndex = 0;
+
+        const slideContainer = document.getElementById('slide-container');
+        const progressBar = document.getElementById('progress-bar');
+        const slideCounter = document.getElementById('slide-counter');
+        const btnPrev = document.getElementById('btn-prev');
+        const btnNext = document.getElementById('btn-next');
+
+        // --- RENDER HELPERS ---
+        const getImageHTML = (label, imageKey, cssClass = "w-full h-auto max-h-[60vh] object-contain rounded-lg shadow-lg") => {
+            if (IMAGES[imageKey] && !IMAGES[imageKey].startsWith('plats_')) {
+                return `<img src="${IMAGES[imageKey]}" alt="${label}" class="${cssClass}">`;
+            }
+            return `
+            <div class="w-full aspect-video bg-slate-800 border-2 border-dashed border-slate-600 rounded-lg flex flex-col items-center justify-center p-8 text-center opacity-70">
+                <i data-lucide="image" class="w-12 h-12 mb-4 text-slate-500"></i>
+                <h3 class="text-xl font-bold text-slate-300 mb-2">${label}</h3>
+                <p class="text-sm text-slate-400 font-mono">(${imageKey})</p>
+            </div>`;
+        };
+
+        // --- RENDER FUNCTION ---
+        const renderSlide = () => {
+            const slide = slides[currentSlideIndex];
+            let html = '';
+
+            switch (slide.layout) {
+                case 'title':
+                    html = `
+                    <div class="flex flex-col items-center justify-center h-full text-center space-y-8 animate-fadeIn">
+                        <div class="p-6 bg-slate-800 rounded-full mb-4">
+                            <i data-lucide="${slide.icon}" class="w-20 h-20 text-yellow-400"></i>
+                        </div>
+                        <h1 class="text-5xl md:text-7xl font-extrabold text-white tracking-tight leading-tight">${slide.title}</h1>
+                        <h2 class="text-2xl md:text-4xl text-slate-400 font-light">${slide.subtitle}</h2>
+                        <div class="mt-16 py-3 px-8 border border-slate-700 bg-slate-800/50 rounded-full text-slate-300 text-sm uppercase tracking-[0.2em] shadow-lg">
+                            ${slide.presenter}
+                        </div>
+                    </div>`;
+                    break;
+
+                case 'bullet-image':
+                    const bulletsHTML = slide.bullets.map(b =>
+                        `<li class="flex items-start text-xl md:text-2xl text-slate-200 font-light leading-relaxed group">
+                            <span class="mr-4 text-yellow-400 mt-2 transition-transform group-hover:scale-150">•</span> 
+                            <span>${b}</span>
+                        </li>`).join('');
+
+                    html = `
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center h-full animate-fadeIn">
+                        <div class="space-y-10">
+                            <h2 class="text-4xl md:text-5xl font-bold text-yellow-400 leading-tight">${slide.title}</h2>
+                            <ul class="space-y-8">${bulletsHTML}</ul>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            ${getImageHTML(slide.imageCaption, slide.imageKey)}
+                            <p class="mt-4 text-sm text-slate-500 italic">${slide.imageCaption}</p>
+                        </div>
+                    </div>`;
+                    break;
+
+                case 'centered':
+                    html = `
+                    <div class="flex flex-col items-center justify-center h-full w-full animate-fadeIn">
+                        <h2 class="text-4xl md:text-6xl font-bold text-white mb-12 text-center">${slide.title}</h2>
+                        ${slide.contentHTML}
+                    </div>`;
+                    break;
+
+                case 'split':
+                    let imageHTML = '';
+                    if (slide.imageKey && slide.id === 'cheating-news' && IMAGES[slide.imageKey] && !IMAGES[slide.imageKey].startsWith('plats_')) {
+                        imageHTML = `<div class="mt-6 h-48 overflow-hidden rounded-lg border border-slate-600 shadow-inner">
+                                        <img src="${IMAGES[slide.imageKey]}" class="w-full h-full object-cover opacity-80 hover:opacity-100 transition-opacity duration-500" alt="News" />
+                                      </div>`;
+                    }
+
+                    const listBuilder = (items, iconClass) => items.map(item =>
+                        `<li class="text-lg text-slate-300 flex items-start">
+                             <div class="${iconClass} w-5 h-5 mr-3 flex-shrink-0 mt-1 rounded-full flex items-center justify-center"></div>
+                             ${item}
+                        </li>`).join('');
+
+                    html = `
+                    <div class="h-full flex flex-col animate-fadeIn max-w-7xl mx-auto w-full justify-center">
+                        <h2 class="text-4xl md:text-5xl font-bold text-white mb-10 text-center">${slide.title}</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
+                            <div class="bg-slate-800/40 p-8 rounded-2xl border border-slate-700 hover:border-green-500/30 transition-all duration-300 hover:bg-slate-800/60 flex flex-col">
+                                <div class="flex items-center gap-4 mb-6 border-b border-slate-700 pb-4">
+                                    <div class="w-10 h-10 flex items-center justify-center ${slide.left.color} bg-slate-900 rounded-lg shadow-sm">
+                                        <i data-lucide="${slide.left.icon}" class="w-6 h-6"></i>
+                                    </div>
+                                    <h3 class="text-3xl font-bold ${slide.left.color}">${slide.left.title}</h3>
+                                </div>
+                                <ul class="space-y-4 flex-1">${listBuilder(slide.left.content, 'bg-green-500/20 text-green-400')}</ul>
+                                ${imageHTML}
+                            </div>
+                            <div class="bg-slate-800/40 p-8 rounded-2xl border border-slate-700 hover:border-red-500/30 transition-all duration-300 hover:bg-slate-800/60">
+                                <div class="flex items-center gap-4 mb-6 border-b border-slate-700 pb-4">
+                                    <div class="w-10 h-10 flex items-center justify-center text-xl font-bold ${slide.right.color} bg-slate-900 rounded-lg border border-current shadow-sm">
+                                        ${slide.id === 'cheating-news' ? '!' : '?'}
+                                    </div>
+                                    <h3 class="text-3xl font-bold ${slide.right.color}">${slide.right.title}</h3>
+                                </div>
+                                <ul class="space-y-4">${listBuilder(slide.right.content, slide.id === 'cheating-news' ? 'bg-yellow-500/20' : 'bg-red-500/20')}</ul>
+                            </div>
+                        </div>
+                        ${slide.note ? `<p class="text-center text-slate-400 mt-8 text-xl italic font-serif">"${slide.note}"</p>` : ''}
+                    </div>`;
+                    break;
+
+                case 'list-highlight':
+                    const stepsHTML = slide.steps.map(step => `
+                        <div class="flex items-center bg-slate-800/60 p-6 rounded-xl border-l-4 border-yellow-400 shadow-lg transform transition-transform hover:scale-[1.02]">
+                            <div class="text-4xl font-extrabold text-yellow-400 w-16 text-center mr-6 font-mono">${step.num}</div>
+                            <p class="text-2xl text-slate-100 font-light">${step.text}</p>
+                        </div>
+                    `).join('');
+
+                    html = `
+                    <div class="h-full max-w-4xl mx-auto flex flex-col justify-center animate-fadeIn w-full">
+                        <h2 class="text-5xl font-bold text-white mb-16 text-center">${slide.title}</h2>
+                        <div class="space-y-6">
+                            ${stepsHTML}
+                        </div>
+                    </div>`;
+                    break;
+
+                case 'research-carousel':
+                    html = renderResearchCarouselFrame(slide);
+                    break;
+
+                case 'gantt-visual':
+                    html = `
+                    <div class="h-full grid grid-cols-1 lg:grid-cols-2 gap-12 items-center animate-fadeIn">
+                        <div class="flex flex-col justify-center space-y-6">
+                            <h2 class="text-5xl font-bold text-white">${slide.title}</h2>
+                            <p class="text-2xl text-slate-300 leading-relaxed font-light">${slide.description}</p>
+                            
+                            <div class="mt-8 p-6 bg-slate-800/50 rounded-xl border border-slate-700">
+                                <div class="flex items-center gap-3 text-green-400 mb-2">
+                                    <i data-lucide="terminal" class="w-5 h-5"></i>
+                                    <span class="font-bold uppercase text-xs tracking-wider">Prompt</span>
+                                </div>
+                                <pre class="whitespace-pre-wrap text-slate-300 font-mono text-sm leading-relaxed">${slide.promptCode}</pre>
+                            </div>
+                        </div>
+
+                        <!-- Visualisering av Gantt -->
+                        <div class="relative bg-slate-900 rounded-xl border border-slate-700 p-6 shadow-2xl h-[500px] flex flex-col">
+                            <div class="flex justify-between items-center mb-6 border-b border-slate-800 pb-4">
+                                <div class="text-sm text-slate-400 font-mono">Project: Kursplan_Historia1b</div>
+                                <div class="flex gap-2">
+                                    <div class="w-3 h-3 rounded-full bg-red-500/50"></div>
+                                    <div class="w-3 h-3 rounded-full bg-yellow-500/50"></div>
+                                    <div class="w-3 h-3 rounded-full bg-green-500/50"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="flex-1 space-y-6 relative overflow-hidden">
+                                <div class="absolute inset-0 flex justify-between pointer-events-none opacity-20">
+                                    <div class="w-px bg-slate-500 h-full"></div>
+                                    <div class="w-px bg-slate-500 h-full"></div>
+                                    <div class="w-px bg-slate-500 h-full"></div>
+                                    <div class="w-px bg-slate-500 h-full"></div>
+                                    <div class="w-px bg-slate-500 h-full"></div>
+                                </div>
+
+                                <div>
+                                    <div class="text-xs text-slate-500 mb-1">Moment 1: Uppstart</div>
+                                    <div class="h-8 bg-blue-500/80 rounded-md shadow-lg shadow-blue-500/20 gantt-bar" style="width: 25%; animation-delay: 0.1s;"></div>
+                                </div>
+                                <div>
+                                    <div class="text-xs text-slate-500 mb-1">Moment 2: Fördjupning</div>
+                                    <div class="h-8 bg-purple-500/80 rounded-md shadow-lg shadow-purple-500/20 gantt-bar" style="width: 45%; margin-left: 20%; animation-delay: 0.3s;"></div>
+                                </div>
+                                <div>
+                                    <div class="text-xs text-slate-500 mb-1">Inlämning & Feedback (Flaskhals!)</div>
+                                    <div class="h-8 bg-red-500/80 rounded-md shadow-lg shadow-red-500/20 gantt-bar flex items-center px-2" style="width: 15%; margin-left: 60%; animation-delay: 0.5s;">
+                                        <i data-lucide="alert-circle" class="text-white w-4 h-4"></i>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="text-xs text-slate-500 mb-1">Moment 3: Examination</div>
+                                    <div class="h-8 bg-green-500/80 rounded-md shadow-lg shadow-green-500/20 gantt-bar" style="width: 20%; margin-left: 70%; animation-delay: 0.7s;"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="mt-4 pt-4 border-t border-slate-800 text-xs text-slate-500 flex justify-between">
+                                <span>Vecka 1</span>
+                                <span>Vecka 5</span>
+                                <span>Vecka 10</span>
+                                <span>Vecka 15</span>
+                                <span>Vecka 20</span>
+                            </div>
+                        </div>
+                    </div>`;
+                    break;
+
+                case 'split-text-demo':
+                    html = `
+                    <div class="flex flex-col h-full animate-fadeIn max-w-6xl mx-auto w-full">
+                        <div class="text-center mb-10">
+                            <h2 class="text-4xl md:text-5xl font-bold text-white mb-4">${slide.title}</h2>
+                            <p class="text-xl text-slate-400">${slide.description}</p>
+                        </div>
+                        
+                        <div class="flex-1 grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
+                            <div class="bg-slate-800 p-8 rounded-xl border border-slate-700 relative overflow-hidden">
+                                <div class="absolute top-0 left-0 bg-slate-700 px-4 py-1 text-xs font-bold text-slate-300 rounded-br-lg uppercase tracking-wider">
+                                    Input
+                                </div>
+                                <h3 class="text-2xl font-bold text-white mb-6 mt-4">${slide.left.label}</h3>
+                                <p class="text-lg text-slate-400 leading-relaxed font-serif">
+                                    "${slide.left.text}"
+                                </p>
+                            </div>
+
+                            <div class="hidden md:flex flex-col justify-center items-center absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
+                                <div class="bg-slate-900 p-3 rounded-full border border-slate-600">
+                                    <i data-lucide="arrow-right" class="text-yellow-400 w-8 h-8"></i>
+                                </div>
+                            </div>
+
+                            <div class="bg-slate-800 p-8 rounded-xl border border-green-500/30 relative overflow-hidden shadow-lg shadow-green-900/10 animate-slideInRight" style="animation-delay: 0.3s">
+                                <div class="absolute top-0 left-0 bg-green-600 px-4 py-1 text-xs font-bold text-white rounded-br-lg uppercase tracking-wider">
+                                    AI Output
+                                </div>
+                                <h3 class="text-2xl font-bold text-green-400 mb-6 mt-4">${slide.right.label}</h3>
+                                <p class="text-lg text-slate-200 leading-relaxed font-sans">
+                                    "${slide.right.text}"
+                                </p>
+                                <div class="mt-6 flex gap-2">
+                                    <span class="text-xs bg-slate-900 text-slate-400 px-2 py-1 rounded">Lix: 25 (Lätt)</span>
+                                    <span class="text-xs bg-slate-900 text-slate-400 px-2 py-1 rounded">Talspråk</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+                    break;
+            }
+
+            slideContainer.innerHTML = html;
+            lucide.createIcons();
+
+            if (slide.layout === 'research-carousel') {
+                updateResearchCarouselDOM();
+                setupCarouselListeners();
+            }
+
+            updateProgress();
+        };
+
+        // --- RESEARCH CAROUSEL LOGIC ---
+        const renderResearchCarouselFrame = (slide) => {
+            const listItems = RESEARCH_TOOLS.map((tool, index) => `
+                <div data-idx="${index}" class="research-item p-4 rounded-lg cursor-pointer transition-all duration-300 border-l-4 border-transparent text-slate-500 hover:text-slate-200 hover:bg-slate-800/80 mb-2">
+                    <h3 class="font-bold text-lg">${tool.category}</h3>
+                </div>
+            `).join('');
+
+            return `
+            <div class="h-full grid grid-cols-1 lg:grid-cols-2 gap-12 items-center animate-fadeIn w-full">
+                <div class="flex flex-col justify-center h-full">
+                    <h2 class="text-4xl md:text-5xl font-bold text-white mb-4">${slide.title}</h2>
+                    <p class="text-slate-400 mb-8 text-xl font-light">${slide.subtitle}</p>
+                    <div class="space-y-2 overflow-y-auto max-h-[500px] pr-2" id="research-list">
+                        ${listItems}
+                    </div>
+                </div>
+
+                <div class="h-full flex flex-col justify-center w-full">
+                    <div class="bg-slate-950 rounded-2xl border border-slate-800 shadow-2xl flex flex-col h-[550px] relative overflow-hidden">
+                        <div class="bg-slate-900/80 p-5 border-b border-slate-800 flex justify-between items-center backdrop-blur-md">
+                             <div class="flex items-center gap-2">
+                                <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                                <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+                                <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                                <span class="ml-4 text-xs font-mono text-slate-500 uppercase tracking-wider">AI_Prompt_Lab</span>
+                             </div>
+                             <div class="text-xs text-yellow-500 font-bold uppercase tracking-wider bg-yellow-500/10 px-3 py-1 rounded-full" id="carousel-counter">
+                               1 / ${RESEARCH_TOOLS.length}
+                             </div>
+                        </div>
+
+                        <div class="p-8 overflow-auto flex-1 font-mono text-sm leading-loose text-green-300 scroll-smooth" id="carousel-content">
+                           <!-- Dynamic Content -->
+                        </div>
+
+                        <div class="bg-slate-900 p-5 border-t border-slate-800 flex justify-between items-center">
+                            <button id="car-prev" class="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white transition-all text-sm font-bold border border-slate-700 hover:border-slate-600">
+                                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                            </button>
+                            
+                            <div class="flex gap-2" id="carousel-dots"></div>
+
+                            <button id="car-next" class="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-yellow-500 hover:bg-yellow-400 text-slate-900 transition-all text-sm font-bold shadow-lg shadow-yellow-500/20">
+                                Nästa <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        };
+
+        const updateResearchCarouselDOM = () => {
+            const tool = RESEARCH_TOOLS[activeResearchIndex];
+
+            document.querySelectorAll('.research-item').forEach((el, idx) => {
+                if (idx === activeResearchIndex) {
+                    el.className = 'research-item p-5 rounded-lg cursor-pointer transition-all duration-300 border-l-4 bg-slate-800 border-yellow-400 shadow-md translate-x-2';
+                    el.querySelector('h3').classList.add('text-white');
+                } else {
+                    el.className = 'research-item p-4 rounded-lg cursor-pointer transition-all duration-300 border-l-4 border-transparent text-slate-500 hover:text-slate-200 hover:bg-slate-800/50 mb-2';
+                    el.querySelector('h3').classList.remove('text-white');
+                }
+            });
+
+            const contentDiv = document.getElementById('carousel-content');
+            // Add a fade effect
+            contentDiv.style.opacity = 0;
+            setTimeout(() => {
+                contentDiv.innerHTML = `
+                    <h4 class="text-slate-100 font-bold text-xl mb-6 border-b border-slate-800 pb-4 font-sans flex items-center gap-2">
+                        <i data-lucide="sparkles" class="w-5 h-5 text-yellow-400"></i>
+                        ${tool.title}
+                    </h4>
+                    <pre class="whitespace-pre-wrap font-mono">${tool.code}</pre>
+                `;
+                lucide.createIcons();
+                contentDiv.style.opacity = 1;
+            }, 150);
+
+            document.getElementById('carousel-counter').innerText = `${activeResearchIndex + 1} / ${RESEARCH_TOOLS.length}`;
+
+            const dotsContainer = document.getElementById('carousel-dots');
+            dotsContainer.innerHTML = RESEARCH_TOOLS.map((_, idx) =>
+                `<div class="w-2 h-2 rounded-full transition-all duration-300 ${idx === activeResearchIndex ? 'bg-yellow-400 w-6' : 'bg-slate-700'}"></div>`
+            ).join('');
+        };
+
+        const setupCarouselListeners = () => {
+            document.querySelectorAll('.research-item').forEach(item => {
+                item.addEventListener('click', (e) => {
+                    activeResearchIndex = parseInt(item.dataset.idx);
+                    updateResearchCarouselDOM();
+                });
+            });
+
+            document.getElementById('car-prev').addEventListener('click', (e) => {
+                e.stopPropagation();
+                activeResearchIndex = (activeResearchIndex - 1 + RESEARCH_TOOLS.length) % RESEARCH_TOOLS.length;
+                updateResearchCarouselDOM();
+            });
+            document.getElementById('car-next').addEventListener('click', (e) => {
+                e.stopPropagation();
+                activeResearchIndex = (activeResearchIndex + 1) % RESEARCH_TOOLS.length;
+                updateResearchCarouselDOM();
+            });
+        };
+
+        // --- NAVIGATION & PROGRESS ---
+        const updateProgress = () => {
+            const pct = ((currentSlideIndex + 1) / slides.length) * 100;
+            progressBar.style.width = `${pct}%`;
+            slideCounter.innerText = `${currentSlideIndex + 1} / ${slides.length}`;
+
+            btnPrev.disabled = currentSlideIndex === 0;
+            btnNext.disabled = currentSlideIndex === slides.length - 1;
+        };
+
+        const goNext = () => {
+            if (currentSlideIndex < slides.length - 1) {
+                currentSlideIndex++;
+                renderSlide();
+            }
+        };
+
+        const goPrev = () => {
+            if (currentSlideIndex > 0) {
+                currentSlideIndex--;
+                renderSlide();
+            }
+        };
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ') goNext();
+            if (e.key === 'ArrowLeft') goPrev();
+        });
+
+        btnNext.addEventListener('click', goNext);
+        btnPrev.addEventListener('click', goPrev);
+
+        // --- START ---
+        renderSlide();
+
+    </script>
+</body>
+
+</html>
